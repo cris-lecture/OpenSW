@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>JS 스테이지 배틀 아레나</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Malgun Gothic', sans-serif;
+      background-color: #1e272e;
+      color: #f5f6fa;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .game-container {
+      width: 720px;
+      background-color: #2f3640;
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .header h1 { margin: 0 0 8px 0; color: #fbc531; }
+    .stage-badge {
+      display: inline-block;
+      background-color: #8c7ae6;
+      color: white;
+      padding: 6px 16px;
+      border-radius: 20px;
+      font-weight: bold;
+      font-size: 15px;
+    }
+    
+    /* 전장 (캐릭터 카드 배치) */
+    .arena {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .card {
+      width: 44%;
+      background-color: #353b48;
+      padding: 20px;
+      border-radius: 12px;
+      text-align: center;
+      border: 2px solid #718093;
+      transition: transform 0.1s;
+    }
+    .shake {
+      animation: shake 0.3s;
+      border-color: #e84118;
+    }
+    @keyframes shake {
+      0% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      50% { transform: translateX(8px); }
+      75% { transform: translateX(-8px); }
+      100% { transform: translateX(0); }
+    }
+    .char-img { font-size: 64px; margin: 10px 0; }
+    .vs { font-size: 28px; font-weight: bold; color: #e84118; }
+    
+    /* HP 게이지 바 */
+    .hp-bar-bg {
+      width: 100%;
+      height: 20px;
+      background-color: #1e272e;
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 10px 0;
+    }
+    .hp-bar {
+      height: 100%;
+      width: 100%;
+      background-color: #4cd137;
+      transition: width 0.3s ease, background-color 0.3s;
+    }
+    .stats { font-size: 14px; color: #dcdde1; line-height: 1.6; }
+
+    /* 컨트롤 버튼 영역 */
+    .controls {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    button {
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-attack { background-color: #e84118; color: white; }
+    .btn-attack:hover:not(:disabled) { background-color: #c23616; }
+    .btn-potion { background-color: #4cd137; color: #1e272e; }
+    .btn-potion:hover:not(:disabled) { background-color: #44bd32; }
+    .btn-weapon { background-color: #00a8ff; color: white; }
+    .btn-weapon:hover:not(:disabled) { background-color: #0097e6; }
+    .btn-next { background-color: #9c88ff; color: white; font-size: 16px; padding: 12px 24px; }
+    .btn-next:hover { background-color: #8c7ae6; }
+    .btn-reset { background-color: #fbc531; color: #1e272e; font-size: 16px; padding: 12px 24px; }
+
+    /* 전투 로그 창 */
+    .log-box {
+      height: 160px;
+      background-color: #1e272e;
+      padding: 12px;
+      border-radius: 8px;
+      overflow-y: auto;
+      font-size: 14px;
+      line-height: 1.6;
+      border: 1px solid #718093;
+    }
+    .log-box p { margin: 4px 0; border-bottom: 1px solid #2f3640; padding-bottom: 4px; }
+  </style>
+</head>
+<body>
+
+<div class="game-container">
+  <div class="header">
+    <h1>⚔️ 스테이지 배틀 아레나</h1>
+    <div class="stage-badge" id="stage-display">STAGE 1 / 4</div>
+  </div>
+
+  <div class="arena">
+    <!-- 플레이어 영역 -->
+    <div class="card" id="hero-card">
+      <h2 id="hero-name">용사</h2>
+      <div class="char-img" id="hero-img">🧙‍♂️</div>
+      <div class="hp-bar-bg"><div class="hp-bar" id="hero-hp-bar"></div></div>
+      <div class="stats" id="hero-stats"></div>
+    </div>
+
+    <div class="vs">VS</div>
+
+    <!-- 몬스터 영역 -->
+    <div class="card" id="monster-card">
+      <h2 id="monster-name">몬스터</h2>
+      <div class="char-img" id="monster-img">👾</div>
+      <div class="hp-bar-bg"><div class="hp-bar" id="monster-hp-bar"></div></div>
+      <div class="stats" id="monster-stats"></div>
+    </div>
+  </div>
+
+  <!-- 조작 버튼 -->
+  <div class="controls" id="control-panel">
+    <button class="btn-attack" id="btn-attack">⚔️ 공격하기</button>
+    <button class="btn-potion" id="btn-potion">🧪 물약 마시기 (2개)</button>
+    <button class="btn-weapon" data-weapon="sword">🗡️ 검 장착</button>
+    <button class="btn-weapon" data-weapon="gun">🔫 총 장착</button>
+    <button class="btn-weapon" data-weapon="bow">🏹 활 장착</button>
+  </div>
+
+  <!-- 스테이지 클리어 및 재시작 버튼 -->
+  <div style="text-align: center; margin-bottom: 15px;">
+    <button class="btn-next" id="btn-next" style="display: none;">➡️ 다음 스테이지로 이동</button>
+    <button class="btn-reset" id="btn-reset" style="display: none;">🔄 처음부터 다시 시작</button>
+  </div>
+
+  <!-- 전투 로그 -->
+  <div class="log-box" id="log-box"></div>
+</div>
+
+<script>
+  // ==========================================
+  // 1. 모델(Model) 영역: 상속과 다형성 클래스 정의
+  // ==========================================
+  class Weapon {
+    constructor(name, damage) {
+      this.name = name;
+      this.damage = damage;
+    }
+    attack(target, basePower) {
+      throw new Error("attack 메서드를 오버라이딩하세요.");
+    }
+  }
+
+  class Sword extends Weapon {
+    constructor() { super("강철 검", 15); }
+    attack(target, basePower) {
+      const dmg = basePower + this.damage;
+      target.takeDamage(dmg);
+      return `⚔️ [${this.name}]으로 베어 ${dmg}의 피해를 입혔습니다!`;
+    }
+  }
+
+  class Gun extends Weapon {
+    constructor() { super("권총", 25); }
+    attack(target, basePower) {
+      const dmg = Math.floor(basePower * 0.5) + this.damage;
+      target.takeDamage(dmg);
+      return `🔫 [${this.name}]을 발사해 ${dmg}의 피해를 입혔습니다!`;
+    }
+  }
+
+  class Bow extends Weapon {
+    constructor() { super("장궁", 18); }
+    attack(target, basePower) {
+      const isCrit = Math.random() < 0.35;
+      const dmg = (basePower + this.damage) * (isCrit ? 2 : 1);
+      target.takeDamage(dmg);
+      return `🏹 [${this.name}]으로 사격해 ${dmg}의 피해를 입혔습니다! ${isCrit ? "🔥치명타!" : ""}`;
+    }
+  }
+
+  // 몬스터 전용 무기 클래스 추가 (다형성 확장)
+  class MonsterClaw extends Weapon {
+    constructor(name, damage) { super(name, damage); }
+    attack(target, basePower) {
+      const dmg = basePower + this.damage;
+      target.takeDamage(dmg);
+      return `🐾 [${this.name}] 공격으로 ${dmg}의 피해를 입혔습니다!`;
+    }
+  }
+
+  class Potion {
+    constructor(name, healAmount) {
+      this.name = name;
+      this.healAmount = healAmount;
+    }
+    use(character) {
+      character.hp = Math.min(character.maxHp, character.hp + this.healAmount);
+      return `🧪 ${character.name}이(가) [${this.name}]을 사용해 체력을 ${this.healAmount} 회복했습니다!`;
+    }
+  }
+
+  class Character {
+    constructor(name, maxHp, power, img, weapon) {
+      this.name = name;
+      this.maxHp = maxHp;
+      this.hp = maxHp;
+      this.power = power;
+      this.img = img;
+      this.weapon = weapon;
+    }
+    equipWeapon(newWeapon) {
+      this.weapon = newWeapon;
+      return `🔄 ${this.name}이(가) 무기를 [${newWeapon.name}](으)로 교체했습니다.`;
+    }
+    attackTarget(target) {
+      return this.weapon.attack(target, this.power);
+    }
+    takeDamage(amount) {
+      this.hp = Math.max(0, this.hp - amount);
+    }
+    useItem(item) {
+      return item.use(this);
+    }
+    isAlive() {
+      return this.hp > 0;
+    }
+  }
+
+  // ==========================================
+  // 2. 스테이지 데이터 및 게임 상태 관리
+  // ==========================================
+  let hero, currentMonster, potionCount;
+  let currentStageIndex = 0;
+  let isTurnLocked = false; // 몬스터 반격 대기 중 버튼 중복 클릭 방지
+  const potion = new Potion("빨간 물약", 40);
+
+  // 스테이지별 몬스터 생성 함수 배열 (매 게임 시작 시 새 객체 생성)
+  const stageGenerators = [
+    () => new Character("초원 슬라임", 60, 5, "🟢", new MonsterClaw("몸통 박치기", 5)),
+    () => new Character("오크 전사", 100, 10, "👹", new Sword()),
+    () => new Character("해골 궁수", 120, 12, "💀", new Bow()),
+    () => new Character("레드 드래곤 (BOSS)", 180, 15, "🐉", new MonsterClaw("화염 브레스", 18))
+  ];
+
+  // DOM 요소 캐싱
+  const logBox = document.getElementById("log-box");
+  const stageDisplay = document.getElementById("stage-display");
+  const btnAttack = document.getElementById("btn-attack");
+  const btnPotion = document.getElementById("btn-potion");
+  const btnNext = document.getElementById("btn-next");
+  const btnReset = document.getElementById("btn-reset");
+  const weaponBtns = document.querySelectorAll(".btn-weapon");
+
+  function addLog(message) {
+    const p = document.createElement("p");
+    p.textContent = message;
+    logBox.prepend(p);
+  }
+
+  function triggerShake(cardId) {
+    const card = document.getElementById(cardId);
+    card.classList.remove("shake");
+    void card.offsetWidth;
+    card.classList.add("shake");
+  }
+
+  // 화면 UI 갱신
+  function updateUI() {
+    stageDisplay.textContent = `STAGE ${currentStageIndex + 1} / ${stageGenerators.length}`;
+
+    // 용사 정보 갱신
+    document.getElementById("hero-name").textContent = hero.name;
+    document.getElementById("hero-img").textContent = hero.img;
+    document.getElementById("hero-stats").innerHTML = 
+      `HP: ${hero.hp} / ${hero.maxHp} | 기본 힘: ${hero.power}<br>장착 무기: <strong>${hero.weapon.name}</strong> (+${hero.weapon.damage})`;
+    
+    const heroHpPercent = (hero.hp / hero.maxHp) * 100;
+    const heroBar = document.getElementById("hero-hp-bar");
+    heroBar.style.width = `${heroHpPercent}%`;
+    heroBar.style.backgroundColor = heroHpPercent < 30 ? "#e84118" : "#4cd137";
+
+    // 몬스터 정보 갱신
+    document.getElementById("monster-name").textContent = currentMonster.name;
+    document.getElementById("monster-img").textContent = currentMonster.img;
+    document.getElementById("monster-stats").innerHTML = 
+      `HP: ${currentMonster.hp} / ${currentMonster.maxHp} | 기본 힘: ${currentMonster.power}<br>장착 무기: <strong>${currentMonster.weapon.name}</strong> (+${currentMonster.weapon.damage})`;
+
+    const monsterHpPercent = (currentMonster.hp / currentMonster.maxHp) * 100;
+    const monsterBar = document.getElementById("monster-hp-bar");
+    monsterBar.style.width = `${monsterHpPercent}%`;
+    monsterBar.style.backgroundColor = monsterHpPercent < 30 ? "#e84118" : "#4cd137";
+
+    // 버튼 활성화/비활성화 제어
+    const isBattleActive = hero.isAlive() && currentMonster.isAlive() && !isTurnLocked;
+    btnAttack.disabled = !isBattleActive;
+    btnPotion.textContent = `🧪 물약 마시기 (${potionCount}개)`;
+    btnPotion.disabled = !isBattleActive || potionCount <= 0;
+    weaponBtns.forEach(btn => btn.disabled = !isBattleActive);
+  }
+
+  // 전투 결과 확인
+  function checkBattleStatus() {
+    if (!currentMonster.isAlive()) {
+      // 몬스터 처치 성공
+      if (currentStageIndex < stageGenerators.length - 1) {
+        addLog(`✨ [STAGE ${currentStageIndex + 1} 클리어!] ${currentMonster.name}을(를) 물리쳤습니다!`);
+        btnNext.style.display = "inline-block";
+      } else {
+        addLog(`🏆 축하합니다! 모든 스테이지를 정복하고 최종 보스를 물리쳤습니다!`);
+        btnReset.style.display = "inline-block";
+      }
+      isTurnLocked = false;
+      updateUI();
+      return true;
+    } 
+    
+    if (!hero.isAlive()) {
+      // 플레이어 패배
+      addLog(`💀 패배했습니다... STAGE ${currentStageIndex + 1}에서 쓰러졌습니다.`);
+      btnReset.style.display = "inline-block";
+      isTurnLocked = false;
+      updateUI();
+      return true;
+    }
+    return false;
+  }
+
+  // 몬스터 반격 턴
+  function monsterTurn() {
+    setTimeout(() => {
+      if (!currentMonster.isAlive()) return;
+      const msg = currentMonster.attackTarget(hero);
+      addLog(`[적 턴] ${msg}`);
+      triggerShake("hero-card");
+      isTurnLocked = false;
+      checkBattleStatus();
+      updateUI();
+    }, 500);
+  }
+
+  // 다음 스테이지 세팅
+  function nextStage() {
+    currentStageIndex++;
+    currentMonster = stageGenerators[currentStageIndex]();
+    
+    // 스테이지 클리어 보상: 체력 30 회복 및 물약 1개 지급
+    hero.hp = Math.min(hero.maxHp, hero.hp + 30);
+    potionCount++;
+    
+    btnNext.style.display = "none";
+    addLog(`=============================`);
+    addLog(`🎁 스테이지 클리어 보상으로 HP +30 회복, 물약 +1개를 얻었습니다!`);
+    addLog(`⚠️ [STAGE ${currentStageIndex + 1}] 야생의 ${currentMonster.name}이(가) 나타났습니다!`);
+    updateUI();
+  }
+
+  // 게임 전체 초기화
+  function initGame() {
+    currentStageIndex = 0;
+    hero = new Character("용사", 120, 12, "🧙‍♂️", new Sword());
+    currentMonster = stageGenerators[0]();
+    potionCount = 2;
+    isTurnLocked = false;
+
+    btnNext.style.display = "none";
+    btnReset.style.display = "none";
+    logBox.innerHTML = "";
+    
+    addLog(`🔥 [STAGE 1] ${currentMonster.name}이(가) 나타났습니다! 전투를 시작하세요.`);
+    updateUI();
+  }
+
+  // --- 이벤트 리스너 연결 ---
+  btnAttack.addEventListener("click", () => {
+    if (isTurnLocked) return;
+    isTurnLocked = true;
+    
+    const msg = hero.attackTarget(currentMonster);
+    addLog(`[내 턴] ${msg}`);
+    triggerShake("monster-card");
+    updateUI();
+
+    if (!checkBattleStatus()) {
+      monsterTurn();
+    }
+  });
+
+  btnPotion.addEventListener("click", () => {
+    if (isTurnLocked || potionCount <= 0) return;
+    isTurnLocked = true;
+    potionCount--;
+    
+    const msg = hero.useItem(potion);
+    addLog(`[내 턴] ${msg}`);
+    updateUI();
+    monsterTurn();
+  });
+
+  weaponBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (isTurnLocked) return;
+      const type = btn.dataset.weapon;
+      let newWeapon;
+      if (type === "sword") newWeapon = new Sword();
+      else if (type === "gun") newWeapon = new Gun();
+      else if (type === "bow") newWeapon = new Bow();
+
+      const msg = hero.equipWeapon(newWeapon);
+      addLog(msg);
+      updateUI();
+    });
+  });
+
+  btnNext.addEventListener("click", nextStage);
+  btnReset.addEventListener("click", initGame);
+
+  // 게임 시작
+  initGame();
+</script>
+
+</body>
+</html>

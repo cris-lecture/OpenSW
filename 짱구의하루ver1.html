@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>짱구의 하루 - Ver.1 기본형</title>
+  <!-- 직관적이고 깔끔한 UI를 위한 Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #FEF9C3; /* 은은한 파스텔 노랑 */
+    }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+  <!-- 메인 카드 컨테이너 -->
+  <div class="w-full max-w-md bg-white border-2 border-amber-300 rounded-2xl shadow-lg p-6">
+    
+    <!-- 타이틀 -->
+    <header class="text-center pb-4 mb-4 border-b border-amber-100">
+      <span class="bg-red-500 text-white text-xs px-2.5 py-1 rounded-full font-bold">1학년 웹 기초 실습</span>
+      <h1 class="text-2xl font-bold text-gray-800 mt-2">짱구의 하루 (Ver.1) 🍫</h1>
+    </header>
+
+    <!-- 1. 상태값(스탯) 표시 영역 -->
+    <section class="bg-amber-50 rounded-xl p-4 mb-4 border border-amber-200">
+      <h2 class="text-sm font-bold text-amber-900 mb-2">📊 현재 짱구 상태</h2>
+      <ul class="space-y-1.5 text-sm text-gray-700">
+        <li class="flex justify-between">
+          <span>🧠 지력 (Intelligence):</span>
+          <span id="statIntel" class="font-bold text-blue-600">50</span>
+        </li>
+        <li class="flex justify-between">
+          <span>⚡ 체력 (Stamina):</span>
+          <span id="statStamina" class="font-bold text-emerald-600">50</span>
+        </li>
+        <li class="flex justify-between">
+          <span>💥 스트레스 (Stress):</span>
+          <span id="statStress" class="font-bold text-rose-600">20</span>
+        </li>
+        <li class="flex justify-between">
+          <span>🪙 머니 (Money):</span>
+          <span id="statMoney" class="font-bold text-amber-800">10,000 원</span>
+        </li>
+      </ul>
+    </section>
+
+    <!-- 2. 행동 버튼 영역 -->
+    <section class="grid grid-cols-3 gap-2 mb-4">
+      <button id="btnPlay" class="bg-sky-500 hover:bg-sky-600 text-white font-bold py-2.5 px-2 rounded-xl text-sm transition-colors shadow">
+        🎮 놀기
+      </button>
+      <button id="btnStudy" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-2.5 px-2 rounded-xl text-sm transition-colors shadow">
+        📚 공부하기
+      </button>
+      <button id="btnWork" class="bg-amber-500 hover:bg-amber-600 text-white font-bold py-2.5 px-2 rounded-xl text-sm transition-colors shadow">
+        🧹 일하기
+      </button>
+    </section>
+
+    <!-- 3. 상황 메시지 / 알림창 영역 -->
+    <section class="mb-4">
+      <div id="messageBox" class="bg-gray-50 border border-gray-200 rounded-xl p-3 min-h-[56px] flex items-center justify-center text-center text-sm text-gray-700">
+        짱구의 하루를 시작해보세요!
+      </div>
+    </section>
+
+    <!-- 4. 다시하기(리셋) 버튼 -->
+    <section class="text-center">
+      <button id="btnReset" class="w-full bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-semibold py-2 rounded-lg transition-colors">
+        🔄 처음 상태로 다시 시작하기
+      </button>
+    </section>
+
+  </div>
+
+  <!-- 표준 원칙: DOM 구성 후 스크립트 실행을 위해 </body> 직전에 배치 -->
+  <script>
+    /* ========================================================
+       1. 짱구 클래스 정의 (수업 진도: ES6 Class)
+       ======================================================== */
+    class 짱구 {
+      // 생성자 함수: 초기 기본값 세팅
+      constructor(name) {
+        this.name = name;
+        this.intelligence = 50; // 지력
+        this.stamina = 50;      // 체력
+        this.stress = 20;       // 스트레스
+        this.money = 10000;     // 머니
+      }
+
+      // [동작 1] 놀기: 스트레스 -10, 지력 -5, 머니 -2000
+      play() {
+        // 조건문 검사: 돈이 부족한 경우
+        if (this.money < 2000) {
+          return "돈이 부족해서 놀러갈 수 없어요! (2,000원 필요)";
+        }
+
+        this.stress = this.stress - 10;
+        this.intelligence = this.intelligence - 5;
+        this.money = this.money - 2000;
+
+        // 스트레스 최솟값 0 보정 (선택 사항)
+        if (this.stress < 0) this.stress = 0;
+        if (this.intelligence < 0) this.intelligence = 0;
+
+        return `부리부리~ 신나게 놀았습니다! (스트레스 -10, 지력 -5, 돈 -2,000원)`;
+      }
+
+      // [동작 2] 공부하기: 지력 +10, 체력 -10, 스트레스 +10
+      study() {
+        // 조건문 검사: 체력이 부족한 경우
+        if (this.stamina < 10) {
+          return "체력이 없어서 책을 읽을 힘이 없어요! (체력 10 필요)";
+        }
+
+        this.intelligence = this.intelligence + 10;
+        this.stamina = this.stamina - 10;
+        this.stress = this.stress + 10;
+
+        return `열심히 공부했습니다! (지력 +10, 체력 -10, 스트레스 +10)`;
+      }
+
+      // [동작 3] 일하기: 체력 -15, 스트레스 +15, 머니 +5000
+      work() {
+        // 조건문 검사: 체력이 부족한 경우
+        if (this.stamina < 15) {
+          return "체력이 부족해서 일하러 갈 수 없어요! (체력 15 필요)";
+        }
+
+        this.stamina = this.stamina - 15;
+        this.stress = this.stress + 15;
+        this.money = this.money + 5000;
+
+        return `열심히 심부름 알바를 했습니다! (머니 +5,000원, 체력 -15, 스트레스 +15)`;
+      }
+    }
+
+    /* ========================================================
+       2. 전역 인스턴스 생성 및 DOM 요소 참조
+       ======================================================== */
+    let jj = new 짱구("신짱구");
+
+    // 스탯 표시용 span 태그들 가져오기
+    const statIntel = document.getElementById("statIntel");
+    const statStamina = document.getElementById("statStamina");
+    const statStress = document.getElementById("statStress");
+    const statMoney = document.getElementById("statMoney");
+
+    // 메시지 출력 창
+    const messageBox = document.getElementById("messageBox");
+
+    // 조작 버튼들
+    const btnPlay = document.getElementById("btnPlay");
+    const btnStudy = document.getElementById("btnStudy");
+    const btnWork = document.getElementById("btnWork");
+    const btnReset = document.getElementById("btnReset");
+
+    /* ========================================================
+       3. 화면 업데이트 함수 (UI 갱신)
+       ======================================================== */
+    function render() {
+      // 템플릿 리터럴과 textContent를 사용해 각 스탯 텍스트 반영
+      statIntel.textContent = `${jj.intelligence}`;
+      statStamina.textContent = `${jj.stamina}`;
+      statStress.textContent = `${jj.stress}`;
+      statMoney.textContent = `${jj.money.toLocaleString()} 원`;
+    }
+
+    /* ========================================================
+       4. 버튼 이벤트 연결 (addEventListener 표준 방식)
+       ======================================================== */
+    // [놀기] 버튼 클릭
+    btnPlay.addEventListener("click", function() {
+      const msg = jj.play();
+      messageBox.textContent = msg;
+      render();
+    });
+
+    // [공부하기] 버튼 클릭
+    btnStudy.addEventListener("click", function() {
+      const msg = jj.study();
+      messageBox.textContent = msg;
+      render();
+    });
+
+    // [일하기] 버튼 클릭
+    btnWork.addEventListener("click", function() {
+      const msg = jj.work();
+      messageBox.textContent = msg;
+      render();
+    });
+
+    // [다시하기] 버튼 클릭
+    btnReset.addEventListener("click", function() {
+      jj = new 짱구("신짱구"); // 객체 새로 생성
+      messageBox.textContent = "짱구의 하루를 처음부터 다시 시작합니다!";
+      render();
+    });
+
+    // 페이지 진입 시 최초 1회 화면 렌더링
+    render();
+  </script>
+</body>
+</html>
